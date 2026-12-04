@@ -387,6 +387,39 @@
         </div>
     </div>
 
+    <!-- LOGIN MODAL -->
+    <div id="auth-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="custom-card bg-cream-50 w-full max-w-sm p-5 space-y-3">
+            <div class="flex items-center justify-between border-b border-cream-300 pb-2">
+                <h3 class="text-lg font-bold text-cream-900">로그인 / 회원가입</h3>
+                <button onclick="closeAuthModal()" class="p-1.5 hover:bg-cream-200 rounded-lg text-cream-800"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <input type="email" id="auth-email" placeholder="이메일" autocomplete="email" class="w-full px-3 py-2 rounded-xl border border-cream-300 text-sm focus:outline-none focus:border-cream-500 bg-cream-50">
+            <input type="password" id="auth-password" placeholder="비밀번호 (6자 이상)" autocomplete="current-password" onkeydown="if(event.key==='Enter')submitAuth('login')" class="w-full px-3 py-2 rounded-xl border border-cream-300 text-sm focus:outline-none focus:border-cream-500 bg-cream-50">
+            <p id="auth-msg" class="text-xs text-red-500 min-h-[1rem]"></p>
+            <div class="flex gap-2">
+                <button onclick="submitAuth('login')" class="flex-1 bg-pastel-accent text-white px-3 py-2 rounded-xl text-sm font-semibold hover:bg-pastel-accentHover transition-colors">로그인</button>
+                <button onclick="submitAuth('signup')" class="flex-1 bg-cream-300 hover:bg-cream-400 text-cream-900 px-3 py-2 rounded-xl text-sm font-semibold transition-colors">회원가입</button>
+            </div>
+            <div class="text-center">
+                <button onclick="resetPassword()" class="text-xs text-cream-800 underline opacity-80 hover:opacity-100">비밀번호를 잊으셨나요?</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- NEW PASSWORD MODAL (재설정 메일 링크로 들어왔을 때) -->
+    <div id="pw-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="custom-card bg-cream-50 w-full max-w-sm p-5 space-y-3">
+            <h3 class="text-lg font-bold text-cream-900 border-b border-cream-300 pb-2">새 비밀번호 설정</h3>
+            <input type="password" id="new-password" placeholder="새 비밀번호 (6자 이상)" autocomplete="new-password" onkeydown="if(event.key==='Enter')submitNewPassword()" class="w-full px-3 py-2 rounded-xl border border-cream-300 text-sm focus:outline-none focus:border-cream-500 bg-cream-50">
+            <p id="pw-msg" class="text-xs text-red-500 min-h-[1rem]"></p>
+            <div class="flex gap-2">
+                <button onclick="submitNewPassword()" class="flex-1 bg-pastel-accent text-white px-3 py-2 rounded-xl text-sm font-semibold hover:bg-pastel-accentHover transition-colors">변경하기</button>
+                <button onclick="closePwModal()" class="flex-1 bg-cream-300 hover:bg-cream-400 text-cream-900 px-3 py-2 rounded-xl text-sm font-semibold transition-colors">취소</button>
+            </div>
+        </div>
+    </div>
+
     <!-- SCRIPT APPLICATION LOGIC -->
     <script>
         // 한국 시간 등 "내 컴퓨터 기준" 오늘 날짜 (toISOString은 UTC라 오전 9시 전엔 어제로 나옴)
@@ -958,7 +991,7 @@
             const { error } = await sb.from('planner_kv').upsert({
                 user_id: user.id, key, value: JSON.parse(raw), updated_at: new Date().toISOString()
             });
-            setSync(error ? '⚠ '+ error.message : '✓ 동기화됨');
+            setSync(error ? '⚠ 동기화 실패' : '✓ 동기화됨');
         }
 
         async function pushImage(key) {
@@ -1048,13 +1081,93 @@
         }
 
         // ===== 로그인 / 로그아웃 =====
-        async function login() {
-            const email = prompt('이메일을 입력하세요');
-            if (!email) return;
-            const { error } = await sb.auth.signInWithOtp({
-                email, options: { emailRedirectTo: location.href }
+        function login() {
+            $('auth-msg').textContent = '';
+            $('auth-modal').classList.remove('hidden');
+            $('auth-modal').classList.add('flex');
+        }
+
+        function closeAuthModal() {
+            $('auth-modal').classList.add('hidden');
+            $('auth-modal').classList.remove('flex');
+        }
+
+        // 비밀번호 재설정 메일 보내기
+        async function resetPassword() {
+            const email = $('auth-email').value.trim();
+            const msg = $('auth-msg');
+            if (!email) {
+                msg.textContent = '위 칸에 이메일을 먼저 입력해 주세요.';
+                return;
+            }
+            const { error } = await sb.auth.resetPasswordForEmail(email, {
+                redirectTo: location.href.split('#')[0]
             });
-            alert(error ? error.message : '메일로 로그인 링크를 보냈어요!');
+            msg.textContent = error
+                ? (AUTH_ERRORS[error.message] || error.message)
+                : '재설정 메일을 보냈어요! 메일의 링크를 눌러 주세요.';
+        }
+
+        // 메일 링크로 돌아왔을 때 새 비밀번호 입력
+        function openPwModal() {
+            closeAuthModal();
+            $('pw-msg').textContent = '';
+            $('pw-modal').classList.remove('hidden');
+            $('pw-modal').classList.add('flex');
+        }
+
+        function closePwModal() {
+            $('pw-modal').classList.add('hidden');
+            $('pw-modal').classList.remove('flex');
+        }
+
+        async function submitNewPassword() {
+            const pw = $('new-password').value;
+            const msg = $('pw-msg');
+            if (pw.length < 6) {
+                msg.textContent = '6자 이상의 비밀번호를 입력해 주세요.';
+                return;
+            }
+            const { error } = await sb.auth.updateUser({ password: pw });
+            if (error) {
+                msg.textContent = AUTH_ERRORS[error.message] || error.message;
+                return;
+            }
+            $('new-password').value = '';
+            closePwModal();
+            alert('비밀번호가 바뀌었어요!');
+        }
+
+        const AUTH_ERRORS = {
+            'email rate limit exceeded': '메일을 너무 자주 보냈어요. 1시간쯤 뒤에 다시 시도해 주세요.',
+            'New password should be different from the old password.': '이전과 다른 비밀번호를 입력해 주세요.',
+            'Invalid login credentials': '이메일 또는 비밀번호가 맞지 않아요.',
+            'User already registered': '이미 가입된 이메일이에요. 로그인을 눌러 주세요.',
+            'Email not confirmed': '이메일 확인이 아직 안 됐어요. 확인 메일의 링크를 눌러 주세요.'
+        };
+
+        async function submitAuth(mode) {
+            const email = $('auth-email').value.trim();
+            const password = $('auth-password').value;
+            const msg = $('auth-msg');
+            msg.textContent = '';
+            if (!email || password.length < 6) {
+                msg.textContent = '이메일과 6자 이상의 비밀번호를 입력해 주세요.';
+                return;
+            }
+            const { data, error } = mode === 'signup'
+                ? await sb.auth.signUp({ email, password })
+                : await sb.auth.signInWithPassword({ email, password });
+            if (error) {
+                msg.textContent = AUTH_ERRORS[error.message] || error.message;
+                return;
+            }
+            if (mode === 'signup' && !data.session) {
+                msg.textContent = '가입 완료! 확인 메일의 링크를 누른 뒤 로그인해 주세요.';
+                return;
+            }
+            $('auth-password').value = '';
+            closeAuthModal();
         }
 
         function updateAuthUI(session) {
@@ -1076,6 +1189,7 @@
 
         sb.auth.onAuthStateChange((ev, session) => {
             updateAuthUI(session);
+            if (ev === 'PASSWORD_RECOVERY') openPwModal();
             if (ev === 'SIGNED_OUT') {
                 pulledFor = null;
                 setSync('');
