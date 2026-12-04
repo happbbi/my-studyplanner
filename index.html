@@ -8,6 +8,8 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Lucide Icons -->
     <script src="https://cdn.jsdelivr.net/npm/lucide@0.454.0/dist/umd/lucide.min.js"></script>
+    <!-- Supabase -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <!-- Google Fonts (Noto Sans KR & Gowun Dodum) -->
     <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
     <script>
@@ -126,6 +128,13 @@
 
                 <!-- Date Picker & Background Upload Button -->
                 <div class="flex flex-wrap items-center justify-center gap-2 w-full xl:w-auto">
+                    <!-- 로그인 상태 / 동기화 상태 -->
+                    <div class="flex items-center gap-2 bg-cream-100 border border-cream-300 px-3 py-2 rounded-xl text-xs">
+                        <span id="auth-status" class="font-semibold text-cream-900">로그인 안 됨</span>
+                        <button id="auth-btn" onclick="toggleAuth()" class="bg-pastel-accent text-white px-2 py-1 rounded-lg font-semibold">로그인</button>
+                        <span id="sync-status" class="text-cream-800 opacity-70"></span>
+                    </div>
+
                     <!-- Change Background Button -->
                     <label for="bg-upload" class="flex items-center gap-1 bg-cream-200 hover:bg-cream-300 border border-cream-300 px-3 py-2 rounded-xl text-xs font-semibold text-cream-900 cursor-pointer transition-colors justify-center">
                         <i data-lucide="image-plus" class="w-4 h-4 text-pastel-accent"></i>
@@ -776,15 +785,15 @@
             document.getElementById('planner-title-input').addEventListener('change', saveWidgetData);
         }
 
-        // Custom Image Upload handler
+        // Custom Image Upload handler (업로드 전에 사진 크기를 줄여서 저장)
         function uploadImage(event, targetType) {
             const input = event.target;
             const file = input.files[0];
             if (!file) return;
 
             const reader = new FileReader();
-            reader.onload = function(e) {
-                const dataUrl = e.target.result;
+            reader.onload = async function(e) {
+                const dataUrl = await compressImage(e.target.result, targetType === 'bgImage' ? 1600 : 800);
                 if (targetType === 'headerProfile') {
                     document.getElementById('header-profile-img').src = dataUrl;
                     safeSetItem('headerProfileImg', dataUrl);
@@ -906,6 +915,182 @@
                 return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m];
             });
         }
+
+        // =====================================================
+        //  Supabase 동기화 (로그인 / 사진 / 로그아웃 시 삭제)
+        // =====================================================
+        const sb = supabase.createClient(
+            'https://oepuakaloclhmnjisyze.supabase.co',
+            'sb_publishable_TB_c2ptiqYkvVA95L-pu4g_tB2MWhMg'
+        );
+        const SYNC_KEYS = ['studyPlannerData', 'studyPlannerSubjects', 'studyPlannerSettings'];
+        const IMAGE_KEYS = ['headerProfileImg', 'customPhotoImg', 'bgImg', 'todoPendingImg', 'todoDoneImg'];
+        const BUCKET = 'planner-images';
+        const $ = id => document.getElementById(id);
+        const _set = Storage.prototype.setItem;
+        const _remove = Storage.prototype.removeItem;
+        const DEF = { header: $('header-profile-img').src, photo: $('custom-photo').src };
+        let timers = {};
+        let pulledFor = null;
+        let manualLogout = false;
+
+        // 저장/삭제할 때 자동으로 서버에도 반영
+        Storage.prototype.setItem = function(k, v) {
+            _set.call(this, k, v);
+            const isImg = IMAGE_KEYS.includes(k);
+            if (isImg || SYNC_KEYS.includes(k)) {
+                clearTimeout(timers[k]);
+                timers[k] = setTimeout(() => isImg ? pushImage(k) : pushKey(k), 800);
+            }
+        };
+        Storage.prototype.removeItem = function(k) {
+            _remove.call(this, k);
+            if (IMAGE_KEYS.includes(k)) deleteImage(k);
+        };
+
+        function setSync(t) { $('sync-status').textContent = t; }
+
+        async function pushKey(key) {
+            const { data: { user } } = await sb.auth.getUser();
+            const raw = localStorage.getItem(key);
+            if (!user || !raw) return;
+            setSync('동기화 중…');
+            const { error } = await sb.from('planner_kv').upsert({
+                user_id: user.id, key, value: JSON.parse(raw), updated_at: new Date().toISOString()
+            });
+            setSync(error ? '⚠ 동기화 실패' : '✓ 동기화됨');
+        }
+
+        async function pushImage(key) {
+            const { data: { user } } = await sb.auth.getUser();
+            const url = localStorage.getItem(key);
+            if (!user || !url) return;
+            setSync('동기화 중…');
+            const blob = await (await fetch(url)).blob();
+            const { error } = await sb.storage.from(BUCKET)
+                .upload(`${user.id}/${key}`, blob, { upsert: true, contentType: blob.type });
+            setSync(error ? '⚠ 사진 동기화 실패' : '✓ 동기화됨');
+        }
+
+        async function deleteImage(key) {
+            const { data: { user } } = await sb.auth.getUser();
+            if (user) await sb.storage.from(BUCKET).remove([`${user.id}/${key}`]);
+        }
+
+        const blobToDataUrl = b => new Promise(r => {
+            const f = new FileReader();
+            f.onload = () => r(f.result);
+            f.readAsDataURL(b);
+        });
+
+        // 사진 크기 줄이기 (긴 변 기준 max px, webp)
+        function compressImage(src, max) {
+            return new Promise(res => {
+                const img = new Image();
+                img.onload = () => {
+                    const s = Math.min(1, max / Math.max(img.width, img.height));
+                    const c = document.createElement('canvas');
+                    c.width = Math.round(img.width * s);
+                    c.height = Math.round(img.height * s);
+                    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                    res(c.toDataURL('image/webp', 0.85));
+                };
+                img.onerror = () => res(src);
+                img.src = src;
+            });
+        }
+
+        function applyImages() {
+            $('header-profile-img').src = localStorage.getItem('headerProfileImg') || DEF.header;
+            $('custom-photo').src = localStorage.getItem('customPhotoImg') || DEF.photo;
+            const bg = localStorage.getItem('bgImg');
+            document.body.style.backgroundImage = bg ? `url('${bg}')` : '';
+            refreshTodoIcons();
+        }
+
+        // 서버 → 이 기기
+        async function pullAll() {
+            setSync('불러오는 중…');
+            const { data: { user } } = await sb.auth.getUser();
+            if (!user) return;
+
+            // 1) 일반 데이터
+            const { data } = await sb.from('planner_kv').select('key,value');
+            if (!data || !data.length) {
+                SYNC_KEYS.forEach(k => pushKey(k));
+            } else {
+                data.forEach(r => _set.call(localStorage, r.key, JSON.stringify(r.value)));
+                appData = JSON.parse(localStorage.getItem('studyPlannerData')) || {};
+                subjects = JSON.parse(localStorage.getItem('studyPlannerSubjects')) || subjects;
+                currentSubject = subjects[0];
+                renderSubjectPalette();
+                loadGlobalSettings();
+                loadDayData();
+            }
+
+            // 2) 사진
+            const { data: files } = await sb.storage.from(BUCKET).list(user.id);
+            if (!files || !files.length) {
+                IMAGE_KEYS.forEach(k => pushImage(k));
+            } else {
+                const names = files.map(f => f.name);
+                for (const k of IMAGE_KEYS) {
+                    if (names.includes(k)) {
+                        const { data: blob } = await sb.storage.from(BUCKET).download(`${user.id}/${k}`);
+                        if (blob) _set.call(localStorage, k, await blobToDataUrl(blob));
+                    } else {
+                        _remove.call(localStorage, k);
+                    }
+                }
+            }
+            applyImages();
+            setSync('✓ 동기화됨');
+        }
+
+        // ===== 로그인 / 로그아웃 =====
+        async function login() {
+            const email = prompt('이메일을 입력하세요');
+            if (!email) return;
+            const { error } = await sb.auth.signInWithOtp({
+                email, options: { emailRedirectTo: location.href }
+            });
+            alert(error ? error.message : '메일로 로그인 링크를 보냈어요!');
+        }
+
+        function updateAuthUI(session) {
+            $('auth-status').textContent = session ? session.user.email : '로그인 안 됨';
+            $('auth-btn').textContent = session ? '로그아웃' : '로그인';
+        }
+
+        async function toggleAuth() {
+            const { data: { session } } = await sb.auth.getSession();
+            if (!session) return login();
+            if (!confirm('로그아웃하면 이 기기에 저장된 플래너 데이터가 지워져요.\n(서버에는 저장되어 있어요)')) return;
+
+            setSync('저장 중…');
+            // 마지막 변경분을 서버에 먼저 올린 뒤 로그아웃
+            await Promise.all([...SYNC_KEYS.map(k => pushKey(k)), ...IMAGE_KEYS.map(k => pushImage(k))]);
+            manualLogout = true;
+            await sb.auth.signOut();
+        }
+
+        sb.auth.onAuthStateChange((ev, session) => {
+            updateAuthUI(session);
+            if (ev === 'SIGNED_OUT') {
+                pulledFor = null;
+                setSync('');
+                if (manualLogout) {
+                    // 직접 로그아웃한 경우에만 이 기기 데이터 삭제 (서버 사진은 지우지 않도록 원본 removeItem 사용)
+                    [...SYNC_KEYS, ...IMAGE_KEYS].forEach(k => _remove.call(localStorage, k));
+                    location.reload();
+                }
+                return;
+            }
+            if (session && pulledFor !== session.user.id) {
+                pulledFor = session.user.id;
+                pullAll();
+            }
+        });
     </script>
 </body>
 </html>
