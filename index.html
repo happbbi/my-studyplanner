@@ -958,7 +958,7 @@
             const { error } = await sb.from('planner_kv').upsert({
                 user_id: user.id, key, value: JSON.parse(raw), updated_at: new Date().toISOString()
             });
-            setSync(error ? '⚠ 동기화 실패' : '✓ 동기화됨');
+            setSync(error ? '⚠ '+ error.message : '✓ 동기화됨');
         }
 
         async function pushImage(key) {
