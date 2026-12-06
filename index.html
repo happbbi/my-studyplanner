@@ -174,7 +174,7 @@
                         <i data-lucide="timer" class="w-5 h-5 text-pastel-accent"></i>
                         <h2 class="text-lg font-bold text-cream-900">공부 타이머</h2>
                     </div>
-                    <div class="flex gap-1 bg-cream-100 border border-cream-300 rounded-xl p-1 text-xs font-semibold">
+                    <div class="flex gap-1 bg-cream-100 border border-cream-300 rounded-xl p-1 text-xs font-semibold shrink-0">
                         <button id="tab-stopwatch" onclick="setTimerMode('stopwatch')">스톱워치</button>
                         <button id="tab-pomodoro" onclick="setTimerMode('pomodoro')">뽀모도로</button>
                     </div>
@@ -808,8 +808,8 @@
         }
 
         function updateTodoTabs() {
-            const on = 'flex-1 px-3 py-1.5 rounded-lg bg-pastel-accent text-white';
-            const off = 'flex-1 px-3 py-1.5 rounded-lg text-cream-800 hover:bg-cream-200';
+            const on = 'flex-1 px-3 py-1.5 rounded-lg bg-pastel-accent text-white whitespace-nowrap';
+            const off = 'flex-1 px-3 py-1.5 rounded-lg text-cream-800 hover:bg-cream-200 whitespace-nowrap';
             document.getElementById('todo-tab-day').className = todoView === 'day' ? on : off;
             document.getElementById('todo-tab-all').className = todoView === 'all' ? on : off;
             document.getElementById('postpone-all-btn').style.display = todoView === 'day' ? '' : 'none';
@@ -1713,8 +1713,8 @@
             document.getElementById('timer-start-btn').textContent = s.running ? '일시정지' : (elapsed > 0 ? '계속' : '시작');
             document.title = s.running ? `${text} · 랏코 스터디 플래너` : '랏코 스터디 플래너';
 
-            const on = 'flex-1 px-3 py-1.5 rounded-lg bg-pastel-accent text-white';
-            const off = 'flex-1 px-3 py-1.5 rounded-lg text-cream-800 hover:bg-cream-200';
+            const on = 'flex-1 px-3 py-1.5 rounded-lg bg-pastel-accent text-white whitespace-nowrap';
+            const off = 'flex-1 px-3 py-1.5 rounded-lg text-cream-800 hover:bg-cream-200 whitespace-nowrap';
             document.getElementById('tab-stopwatch').className = s.mode === 'stopwatch' ? on : off;
             document.getElementById('tab-pomodoro').className = s.mode === 'pomodoro' ? on : off;
 
