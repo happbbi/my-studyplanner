@@ -166,6 +166,53 @@
             </button>
         </div>
 
+        <!-- STUDY TIMER -->
+        <div class="custom-card p-4 space-y-3">
+            <div class="flex flex-col lg:flex-row lg:items-center gap-4">
+                <div class="flex items-center justify-between lg:justify-start gap-3">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="timer" class="w-5 h-5 text-pastel-accent"></i>
+                        <h2 class="text-lg font-bold text-cream-900">공부 타이머</h2>
+                    </div>
+                    <div class="flex gap-1 bg-cream-100 border border-cream-300 rounded-xl p-1 text-xs font-semibold">
+                        <button id="tab-stopwatch" onclick="setTimerMode('stopwatch')">스톱워치</button>
+                        <button id="tab-pomodoro" onclick="setTimerMode('pomodoro')">뽀모도로</button>
+                    </div>
+                </div>
+
+                <div class="flex-1 text-center">
+                    <div id="timer-phase" class="text-xs text-cream-800 font-semibold">준비</div>
+                    <div id="timer-display" class="text-4xl md:text-5xl font-bold text-cream-900 tabular-nums">00:00:00</div>
+                    <div id="timer-msg" class="text-[11px] text-cream-800 opacity-80 min-h-[1rem]"></div>
+                </div>
+
+                <div class="flex flex-col items-center gap-2">
+                    <button id="timer-subject-chip" onclick="cycleSubject()" title="눌러서 과목 바꾸기" class="px-3 py-1 rounded-full text-xs font-semibold border border-cream-300">기본</button>
+                    <div class="flex items-center gap-2">
+                        <button id="timer-start-btn" onclick="toggleTimer()" class="bg-pastel-accent hover:bg-pastel-accentHover text-white px-4 py-2 rounded-xl text-sm font-semibold transition-colors">시작</button>
+                        <button onclick="stopTimer()" class="bg-cream-300 hover:bg-cream-400 text-cream-900 px-3 py-2 rounded-xl text-sm font-semibold transition-colors">종료·기록</button>
+                        <button onclick="resetTimer()" title="기록 없이 초기화" class="p-2 bg-cream-200 hover:bg-cream-300 border border-cream-300 rounded-xl text-cream-800">
+                            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="pomo-settings" class="hidden items-center justify-center gap-2 text-xs text-cream-800 font-medium flex-wrap">
+                <span>공부</span>
+                <input type="number" id="pomo-study" min="1" max="180" onchange="setPomoSettings()" class="w-14 px-2 py-1 rounded-lg border border-cream-300 bg-cream-50 text-center focus:outline-none">
+                <span>분 ·</span>
+                <span>휴식</span>
+                <input type="number" id="pomo-break" min="1" max="60" onchange="setPomoSettings()" class="w-14 px-2 py-1 rounded-lg border border-cream-300 bg-cream-50 text-center focus:outline-none">
+                <span>분 · 완료한 뽀모도로 🍅 <strong id="pomo-count" class="text-pastel-accent">0</strong></span>
+            </div>
+
+            <div class="border-t border-cream-300 pt-2">
+                <span class="text-xs font-semibold text-cream-800">선택한 날 과목별 공부시간</span>
+                <div id="subject-totals" class="flex flex-wrap gap-1.5 mt-1.5"></div>
+            </div>
+        </div>
+
         <!-- MAIN CONTENT GRID -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
 
@@ -176,11 +223,21 @@
                         <i data-lucide="check-square" class="w-5 h-5 text-pastel-accent"></i>
                         <h2 class="text-lg font-bold text-cream-900">투두 리스트</h2>
                     </div>
-                    <span id="todo-count" class="text-xs bg-cream-200 px-2 py-0.5 rounded-full font-medium">0 / 0</span>
+                    <div class="flex items-center gap-1.5">
+                        <button id="postpone-all-btn" onclick="postponeAll()" title="안 한 일 전부 다음 날로" class="text-[11px] bg-cream-100 hover:bg-cream-200 border border-cream-300 px-2 py-0.5 rounded-full font-medium text-cream-800">안 한 일 미루기</button>
+                        <span id="todo-count" class="text-xs bg-cream-200 px-2 py-0.5 rounded-full font-medium">0 / 0</span>
+                    </div>
+                </div>
+
+                <!-- 하루씩 / 전체 탭 -->
+                <div class="flex gap-1 bg-cream-100 border border-cream-300 rounded-xl p-1 text-xs font-semibold mb-2">
+                    <button id="todo-tab-day" onclick="setTodoView('day')">하루씩</button>
+                    <button id="todo-tab-all" onclick="setTodoView('all')">전체</button>
                 </div>
 
                 <!-- Todo Add Form -->
                 <form id="todo-form" onsubmit="addTodo(event)" class="flex gap-2 mb-2">
+                    <button type="button" id="todo-subject-chip" onclick="cycleSubject()" title="눌러서 과목 바꾸기" class="shrink-0 px-2.5 rounded-xl text-xs font-semibold border border-cream-300">기본</button>
                     <input type="text" id="todo-input" placeholder="할 일을 입력하세요..." class="flex-1 px-3 py-2 rounded-xl border border-cream-300 text-sm focus:outline-none focus:border-cream-500 bg-cream-50">
                     <button type="submit" class="bg-pastel-accent text-white px-3 py-2 rounded-xl text-sm font-semibold hover:bg-pastel-accentHover transition-colors flex items-center justify-center">
                         <i data-lucide="plus" class="w-4 h-4"></i>
@@ -510,10 +567,12 @@
             document.getElementById('selected-subject-label').textContent = `${currentSubject.name}`;
             document.getElementById('selected-subject-label').style.color = currentSubject.color;
             document.getElementById('edit-subject-color').value = currentSubject.color;
+            updateSubjectChips();
         }
 
         function selectSubject(sub) {
             currentSubject = sub;
+            try { localStorage.setItem('studyCurrentSubject', sub.id); } catch (e) {}
             renderSubjectPalette();
         }
 
@@ -644,6 +703,7 @@
             const timeStr = `${hrs}시간 ${mins}분`;
             document.getElementById('logged-time-display').textContent = `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
             document.getElementById('today-total-summary').textContent = timeStr;
+            if (typeof renderSubjectTotals === 'function') renderSubjectTotals();
         }
 
         // --- TODO LIST LOGIC ---
@@ -654,7 +714,14 @@
             if (!text) return;
 
             const dayData = getDayData(selectedDate);
-            dayData.todos.push({ id: Date.now(), text, completed: false });
+            if (todoView === 'all') {
+                goals.push({ id: Date.now(), text, completed: false, subjectId: currentSubject.id });
+                input.value = '';
+                saveGoals();
+                renderTodos();
+                return;
+            }
+            dayData.todos.push({ id: Date.now(), text, completed: false, subjectId: currentSubject.id });
             input.value = '';
             saveData();
             renderTodos();
@@ -675,6 +742,165 @@
             dayData.todos = dayData.todos.filter(t => t.id !== id);
             saveData();
             renderTodos();
+        }
+
+        // --- 전체 목표 (날짜와 상관없는 체크리스트) ---
+        let goals = JSON.parse(localStorage.getItem('studyPlannerGoals')) || [];
+        let todoView = 'day';
+
+        function saveGoals() {
+            try {
+                localStorage.setItem('studyPlannerGoals', JSON.stringify(goals));
+            } catch (err) {
+                alert('저장 공간이 부족해요.');
+            }
+        }
+
+        function setTodoView(view) {
+            todoView = view;
+            renderTodos();
+        }
+
+        function updateTodoTabs() {
+            const on = 'flex-1 px-3 py-1.5 rounded-lg bg-pastel-accent text-white';
+            const off = 'flex-1 px-3 py-1.5 rounded-lg text-cream-800 hover:bg-cream-200';
+            document.getElementById('todo-tab-day').className = todoView === 'day' ? on : off;
+            document.getElementById('todo-tab-all').className = todoView === 'all' ? on : off;
+            document.getElementById('postpone-all-btn').style.display = todoView === 'day' ? '' : 'none';
+            document.getElementById('todo-input').placeholder = todoView === 'day'
+                ? '할 일을 입력하세요...'
+                : '전체 목표 (예: 수학 문제집 1단원)';
+        }
+
+        function toggleGoal(id) {
+            const g = goals.find(x => x.id === id);
+            if (!g) return;
+            g.completed = !g.completed;
+            saveGoals();
+            renderTodos();
+        }
+
+        function deleteGoal(id) {
+            goals = goals.filter(x => x.id !== id);
+            saveGoals();
+            renderTodos();
+        }
+
+        // 전체 목표를 '지금 보고 있는 날'의 할 일로 가져오기
+        function addGoalToDay(id) {
+            const g = goals.find(x => x.id === id);
+            if (!g) return;
+            const dayData = getDayData(selectedDate);
+            dayData.todos.push({ id: Date.now() + Math.floor(Math.random() * 100000), text: g.text, completed: false, subjectId: g.subjectId });
+            saveData();
+            showToast('선택한 날 할 일에 추가했어요 ✅');
+        }
+
+        function renderGoals() {
+            const listEl = document.getElementById('todo-list');
+            listEl.innerHTML = '';
+
+            const groups = subjects.map(sub => ({ sub, items: [] }));
+            const etc = { sub: { name: '미분류', color: '#B8C4A9' }, items: [] };
+            goals.forEach(g => {
+                const grp = groups.find(x => x.sub.id === g.subjectId);
+                (grp || etc).items.push(g);
+            });
+            groups.push(etc);
+
+            if (!goals.length) {
+                listEl.innerHTML = '<li class="text-xs text-cream-800 opacity-60 text-center py-6">날짜와 상관없이 계속 가져가는 목표를 적어 보세요.<br>예: 수학 문제집 1단원 끝내기</li>';
+            }
+
+            groups.forEach(grp => {
+                if (!grp.items.length) return;
+                const done = grp.items.filter(g => g.completed).length;
+
+                const header = document.createElement('li');
+                header.className = 'flex items-center gap-1.5 pt-1 text-[11px] font-bold text-cream-800';
+                header.innerHTML = `
+                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${grp.sub.color}"></span>
+                    <span>${escapeHtml(grp.sub.name)}</span>
+                    <span class="opacity-60 font-medium">${done}/${grp.items.length}</span>
+                `;
+                listEl.appendChild(header);
+
+                grp.items.forEach(g => {
+                    const li = document.createElement('li');
+                    li.className = `flex items-center justify-between p-2.5 rounded-xl border transition-all ${
+                        g.completed ? 'bg-cream-200/60 border-cream-300 text-cream-800 opacity-70 line-through' : 'bg-cream-50 border-cream-300 text-cream-900'
+                    }`;
+                    li.style.borderLeft = `4px solid ${grp.sub.color}`;
+                    li.innerHTML = `
+                        <div class="flex items-center gap-2 overflow-hidden cursor-pointer flex-1" onclick="toggleGoal(${g.id})">
+                            ${getTodoIconHtml(g.completed)}
+                            <span class="text-xs font-medium truncate">${escapeHtml(g.text)}</span>
+                        </div>
+                        <div class="flex items-center shrink-0">
+                            ${g.completed ? '' : `<button onclick="addGoalToDay(${g.id})" title="선택한 날 할 일에 추가" class="text-cream-800 hover:text-pastel-accent p-1 opacity-70 hover:opacity-100">
+                                <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
+                            </button>`}
+                            <button onclick="deleteGoal(${g.id})" class="text-cream-800 hover:text-red-500 p-1 opacity-70 hover:opacity-100">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    `;
+                    listEl.appendChild(li);
+                });
+            });
+
+            document.getElementById('todo-count').textContent = `${goals.filter(g => g.completed).length} / ${goals.length}`;
+            if (window.lucide) lucide.createIcons();
+        }
+
+        // --- 할 일 미루기 ---
+        function nextDateStr(dateStr) {
+            const d = new Date(dateStr + 'T00:00:00');
+            d.setDate(d.getDate() + 1);
+            return getLocalDateStr(d);
+        }
+
+        function copyTodoToNextDay(todo) {
+            const next = getDayData(nextDateStr(selectedDate));
+            next.todos.push({
+                id: Date.now() + Math.floor(Math.random() * 100000),
+                text: todo.text,
+                completed: false,
+                subjectId: todo.subjectId,
+                postponed: (todo.postponed || 0) + 1
+            });
+        }
+
+        function postponeTodo(id) {
+            const dayData = getDayData(selectedDate);
+            const todo = dayData.todos.find(t => t.id === id);
+            if (!todo || todo.completed) return;
+            copyTodoToNextDay(todo);
+            dayData.todos = dayData.todos.filter(t => t.id !== id);
+            saveData();
+            renderTodos();
+            showToast('다음 날로 미뤘어요 ➡️');
+        }
+
+        function postponeAll() {
+            const dayData = getDayData(selectedDate);
+            const pending = dayData.todos.filter(t => !t.completed);
+            if (!pending.length) { showToast('미룰 할 일이 없어요 👍'); return; }
+            if (!confirm(`안 한 일 ${pending.length}개를 다음 날로 미룰까요?`)) return;
+            pending.forEach(copyTodoToNextDay);
+            dayData.todos = dayData.todos.filter(t => t.completed);
+            saveData();
+            renderTodos();
+            showToast(`${pending.length}개를 다음 날로 미뤘어요 ➡️`);
+        }
+
+        function showToast(msg) {
+            const t = document.createElement('div');
+            t.textContent = msg;
+            t.className = 'fixed bottom-5 left-1/2 -translate-x-1/2 bg-cream-900 text-white text-xs px-4 py-2 rounded-full shadow-lg z-50 transition-opacity duration-500';
+            document.body.appendChild(t);
+            setTimeout(() => { t.style.opacity = '0'; }, 1800);
+            setTimeout(() => t.remove(), 2400);
         }
 
         // 투두 아이콘: 업로드한 사진이 있으면 사진, 없으면 기본 이모지
@@ -703,30 +929,61 @@
         }
 
         function renderTodos() {
+            updateTodoTabs();
+            if (todoView === 'all') { renderGoals(); return; }
             const dayData = getDayData(selectedDate);
             const listEl = document.getElementById('todo-list');
             listEl.innerHTML = '';
 
             let completedCount = 0;
 
+            // 과목별로 묶기 (과목 팔레트 순서, 과목이 없는 할 일은 '미분류')
+            const groups = subjects.map(sub => ({ sub, items: [] }));
+            const etc = { sub: { name: '미분류', color: '#B8C4A9' }, items: [] };
             dayData.todos.forEach(todo => {
                 if (todo.completed) completedCount++;
+                const g = groups.find(g => g.sub.id === todo.subjectId);
+                (g || etc).items.push(todo);
+            });
+            groups.push(etc);
 
-                const li = document.createElement('li');
-                li.className = `flex items-center justify-between p-2.5 rounded-xl border transition-all ${
-                    todo.completed ? 'bg-cream-200/60 border-cream-300 text-cream-800 opacity-70 line-through' : 'bg-cream-50 border-cream-300 text-cream-900'
-                }`;
+            groups.forEach(g => {
+                if (!g.items.length) return;
+                const done = g.items.filter(t => t.completed).length;
 
-                li.innerHTML = `
-                    <div class="flex items-center gap-2 overflow-hidden cursor-pointer flex-1" onclick="toggleTodo(${todo.id})">
-                        ${getTodoIconHtml(todo.completed)}
-                        <span class="text-xs font-medium truncate">${escapeHtml(todo.text)}</span>
-                    </div>
-                    <button onclick="deleteTodo(${todo.id})" class="text-cream-800 hover:text-red-500 p-1 opacity-70 hover:opacity-100">
-                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                    </button>
+                const header = document.createElement('li');
+                header.className = 'flex items-center gap-1.5 pt-1 text-[11px] font-bold text-cream-800';
+                header.innerHTML = `
+                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${g.sub.color}"></span>
+                    <span>${escapeHtml(g.sub.name)}</span>
+                    <span class="opacity-60 font-medium">${done}/${g.items.length}</span>
                 `;
-                listEl.appendChild(li);
+                listEl.appendChild(header);
+
+                g.items.forEach(todo => {
+                    const li = document.createElement('li');
+                    li.className = `flex items-center justify-between p-2.5 rounded-xl border transition-all ${
+                        todo.completed ? 'bg-cream-200/60 border-cream-300 text-cream-800 opacity-70 line-through' : 'bg-cream-50 border-cream-300 text-cream-900'
+                    }`;
+                    li.style.borderLeft = `4px solid ${g.sub.color}`;
+
+                    li.innerHTML = `
+                        <div class="flex items-center gap-2 overflow-hidden cursor-pointer flex-1" onclick="toggleTodo(${todo.id})">
+                            ${getTodoIconHtml(todo.completed)}
+                            <span class="text-xs font-medium truncate">${escapeHtml(todo.text)}</span>
+                            ${todo.postponed ? `<span class="text-[10px] shrink-0 opacity-60" title="미룬 횟수">↪${todo.postponed}</span>` : ''}
+                        </div>
+                        <div class="flex items-center shrink-0">
+                        ${todo.completed ? '' : `<button onclick="postponeTodo(${todo.id})" title="다음 날로 미루기" class="text-cream-800 hover:text-pastel-accent p-1 opacity-70 hover:opacity-100">
+                            <i data-lucide="chevrons-right" class="w-3.5 h-3.5"></i>
+                        </button>`}
+                        <button onclick="deleteTodo(${todo.id})" class="text-cream-800 hover:text-red-500 p-1 opacity-70 hover:opacity-100">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                        </div>
+                    `;
+                    listEl.appendChild(li);
+                });
             });
 
             document.getElementById('todo-count').textContent = `${completedCount} / ${dayData.todos.length}`;
@@ -956,7 +1213,7 @@
             'https://oepuakaloclhmnjisyze.supabase.co',
             'sb_publishable_TB_c2ptiqYkvVA95L-pu4g_tB2MWhMg'
         );
-        const SYNC_KEYS = ['studyPlannerData', 'studyPlannerSubjects', 'studyPlannerSettings'];
+        const SYNC_KEYS = ['studyPlannerData', 'studyPlannerSubjects', 'studyPlannerSettings', 'studyPlannerGoals'];
         const IMAGE_KEYS = ['headerProfileImg', 'customPhotoImg', 'bgImg', 'todoPendingImg', 'todoDoneImg'];
         const BUCKET = 'planner-images';
         const $ = id => document.getElementById(id);
@@ -1055,6 +1312,7 @@
                 data.forEach(r => _set.call(localStorage, r.key, JSON.stringify(r.value)));
                 appData = JSON.parse(localStorage.getItem('studyPlannerData')) || {};
                 subjects = JSON.parse(localStorage.getItem('studyPlannerSubjects')) || subjects;
+                goals = JSON.parse(localStorage.getItem('studyPlannerGoals')) || [];
                 currentSubject = subjects[0];
                 renderSubjectPalette();
                 loadGlobalSettings();
@@ -1205,6 +1463,259 @@
                 pullAll();
             }
         });
+    </script>
+<script>
+        // =====================================================
+        //  공부 타이머 (스톱워치 + 뽀모도로)
+        // =====================================================
+        const TIMER_KEY = 'studyTimerState';
+        let timerState = Object.assign({
+            mode: 'stopwatch', running: false, runStart: 0, accMs: 0,
+            phase: 'study', studyMin: 25, breakMin: 5, pomoCount: 0, carrySec: 0
+        }, (() => { try { return JSON.parse(localStorage.getItem(TIMER_KEY)) || {}; } catch (e) { return {}; } })());
+        let audioCtx = null;
+
+        function saveTimer() {
+            try { localStorage.setItem(TIMER_KEY, JSON.stringify(timerState)); } catch (e) {}
+        }
+
+        function fmtMin(m) {
+            return m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : `${m}분`;
+        }
+
+        function formatClock(totalSec, forceHours) {
+            const h = Math.floor(totalSec / 3600);
+            const m = Math.floor((totalSec % 3600) / 60);
+            const sec = totalSec % 60;
+            const mm = String(m).padStart(2, '0'), ss = String(sec).padStart(2, '0');
+            return (h > 0 || forceHours) ? `${String(h).padStart(2, '0')}:${mm}:${ss}` : `${mm}:${ss}`;
+        }
+
+        // 과목 칩 (투두 입력창, 타이머) 색/이름 갱신
+        function updateSubjectChips() {
+            ['todo-subject-chip', 'timer-subject-chip'].forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.textContent = currentSubject.name;
+                el.style.backgroundColor = currentSubject.color;
+                el.style.color = getContrastYIQ(currentSubject.color);
+            });
+        }
+
+        // 칩을 누를 때마다 다음 과목으로
+        function cycleSubject() {
+            const i = subjects.findIndex(s => s.id === currentSubject.id);
+            selectSubject(subjects[(i + 1) % subjects.length]);
+        }
+
+        function setTimerMsg(t) {
+            const el = document.getElementById('timer-msg');
+            if (el) el.textContent = t;
+        }
+
+        function ensureAudio() {
+            try {
+                audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+            } catch (e) {}
+        }
+
+        function beep() {
+            try {
+                ensureAudio();
+                const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+                o.frequency.value = 880; g.gain.value = 0.15;
+                o.connect(g); g.connect(audioCtx.destination);
+                o.start(); o.stop(audioCtx.currentTime + 0.35);
+            } catch (e) {}
+        }
+
+        function setTimerMode(mode) {
+            const s = timerState;
+            if (s.mode === mode) return;
+            if (s.running || s.accMs > 0) {
+                alert('진행 중인 타이머를 먼저 종료하거나 초기화해 주세요.');
+                return;
+            }
+            s.mode = mode; s.phase = 'study';
+            setTimerMsg('');
+            saveTimer(); renderTimer();
+        }
+
+        // 공부한 시간을 10분 칸으로 기록 (10분 미만 자투리는 다음 기록에 이어서 합쳐짐)
+        function recordStudy(seconds, endTs) {
+            const total = timerState.carrySec + seconds;
+            const n = Math.floor(total / 600);
+            timerState.carrySec = total - n * 600;
+            if (n <= 0) { saveTimer(); return { n: 0, filled: 0 }; }
+
+            const end = new Date(endTs);
+            const dayDate = new Date(end);
+            if (dayDate.getHours() < 3) dayDate.setDate(dayDate.getDate() - 1); // 0~2시는 전날 칸
+            const day = getDayData(getLocalDateStr(dayDate));
+
+            const hIdx = HOURS.indexOf(end.getHours());
+            let idx = hIdx >= 0 ? hIdx * 6 + Math.floor(end.getMinutes() / 10) : HOURS.length * 6 - 1;
+
+            let left = n;
+            for (; idx >= 0 && left > 0; idx--) {
+                if (!day.timeBlocks[idx]) { day.timeBlocks[idx] = currentSubject.color; left--; }
+            }
+            saveData();
+            updateTimetableUI();
+            saveTimer();
+            return { n, filled: n - left };
+        }
+
+        function timerElapsed(now) {
+            return timerState.accMs + (timerState.running ? now - timerState.runStart : 0);
+        }
+
+        function toggleTimer() {
+            const s = timerState, now = Date.now();
+            ensureAudio();
+            if (s.running) { s.accMs += now - s.runStart; s.running = false; }
+            else { s.runStart = now; s.running = true; }
+            setTimerMsg('');
+            saveTimer(); renderTimer();
+        }
+
+        function stopTimer() {
+            const s = timerState, now = Date.now();
+            const elapsed = timerElapsed(now);
+            s.running = false; s.accMs = 0;
+
+            if (elapsed < 1000) { s.phase = 'study'; saveTimer(); renderTimer(); return; }
+            if (s.mode === 'pomodoro' && s.phase === 'break') {
+                s.phase = 'study';
+                setTimerMsg('휴식을 마쳤어요');
+                saveTimer(); renderTimer();
+                return;
+            }
+            s.phase = 'study';
+            const r = recordStudy(Math.floor(elapsed / 1000), now);
+            if (r.n === 0) {
+                setTimerMsg('10분 미만은 칸이 채워지지 않고, 다음 기록에 이어서 합쳐져요.');
+            } else {
+                const rest = Math.floor(s.carrySec / 60);
+                setTimerMsg(`${currentSubject.name} ${r.filled * 10}분 기록했어요! 🎉` + (rest > 0 ? ` (${rest}분은 다음에 이어져요)` : ''));
+            }
+            saveTimer(); renderTimer();
+        }
+
+        function resetTimer() {
+            const s = timerState;
+            if (timerElapsed(Date.now()) >= 60000 && !confirm('기록하지 않고 초기화할까요?')) return;
+            s.running = false; s.accMs = 0; s.phase = 'study';
+            if (s.mode === 'pomodoro') s.pomoCount = 0;
+            setTimerMsg('');
+            saveTimer(); renderTimer();
+        }
+
+        function setPomoSettings() {
+            const clamp = (v, a, b, d) => Math.min(b, Math.max(a, parseInt(v, 10) || d));
+            timerState.studyMin = clamp(document.getElementById('pomo-study').value, 1, 180, 25);
+            timerState.breakMin = clamp(document.getElementById('pomo-break').value, 1, 60, 5);
+            document.getElementById('pomo-study').value = timerState.studyMin;
+            document.getElementById('pomo-break').value = timerState.breakMin;
+            saveTimer(); renderTimer();
+        }
+
+        function timerTick() {
+            const s = timerState;
+            if (s.running && s.mode === 'pomodoro') {
+                const now = Date.now();
+                let changed = false;
+                while (s.running) {
+                    const target = (s.phase === 'study' ? s.studyMin : s.breakMin) * 60000;
+                    const elapsed = s.accMs + (now - s.runStart);
+                    if (elapsed < target) break;
+                    const endTs = s.runStart + (target - s.accMs);
+                    if (s.phase === 'study') {
+                        const r = recordStudy(target / 1000, endTs);
+                        s.pomoCount++;
+                        s.phase = 'break';
+                        setTimerMsg((r.filled > 0 ? `${currentSubject.name} ${r.filled * 10}분 기록 · ` : '') + '공부 끝! 휴식 시간이에요 ☕');
+                    } else {
+                        s.phase = 'study';
+                        setTimerMsg('휴식 끝! 다시 집중해요 🍅');
+                    }
+                    s.accMs = 0; s.runStart = endTs; changed = true;
+                }
+                if (changed) { beep(); saveTimer(); }
+            }
+            renderTimer();
+        }
+
+        function renderTimer() {
+            const s = timerState, now = Date.now();
+            const elapsed = timerElapsed(now);
+            let text, label;
+
+            if (s.mode === 'stopwatch') {
+                text = formatClock(Math.floor(elapsed / 1000), true);
+                label = s.running ? '공부 중 ✏️' : (elapsed > 0 ? '일시정지' : '준비');
+            } else {
+                const target = (s.phase === 'study' ? s.studyMin : s.breakMin) * 60000;
+                text = formatClock(Math.ceil(Math.max(0, target - elapsed) / 1000), false);
+                const base = s.phase === 'study' ? '공부 🍅' : '휴식 ☕';
+                label = base + (s.running ? ' 중' : (elapsed > 0 ? ' (일시정지)' : ' 준비'));
+            }
+
+            document.getElementById('timer-display').textContent = text;
+            document.getElementById('timer-phase').textContent = label;
+            document.getElementById('timer-start-btn').textContent = s.running ? '일시정지' : (elapsed > 0 ? '계속' : '시작');
+            document.title = s.running ? `${text} · 랏코 스터디 플래너` : '랏코 스터디 플래너';
+
+            const on = 'flex-1 px-3 py-1.5 rounded-lg bg-pastel-accent text-white';
+            const off = 'flex-1 px-3 py-1.5 rounded-lg text-cream-800 hover:bg-cream-200';
+            document.getElementById('tab-stopwatch').className = s.mode === 'stopwatch' ? on : off;
+            document.getElementById('tab-pomodoro').className = s.mode === 'pomodoro' ? on : off;
+
+            const ps = document.getElementById('pomo-settings');
+            ps.classList.toggle('hidden', s.mode !== 'pomodoro');
+            ps.classList.toggle('flex', s.mode === 'pomodoro');
+            document.getElementById('pomo-count').textContent = s.pomoCount;
+        }
+
+        // 선택한 날의 과목별 공부시간 (칸 색 기준)
+        function renderSubjectTotals() {
+            const el = document.getElementById('subject-totals');
+            if (!el) return;
+            const day = getDayData(selectedDate);
+            const counts = {};
+            day.timeBlocks.forEach(c => { if (c) counts[c] = (counts[c] || 0) + 1; });
+
+            el.innerHTML = '';
+            const entries = Object.entries(counts);
+            if (!entries.length) {
+                el.innerHTML = '<span class="text-xs text-cream-800 opacity-60">아직 기록이 없어요</span>';
+                return;
+            }
+            entries.forEach(([color, n]) => {
+                const sub = subjects.find(s => s.color === color);
+                const chip = document.createElement('span');
+                chip.className = 'px-2.5 py-1 rounded-full text-xs font-semibold border border-cream-300';
+                chip.style.backgroundColor = color;
+                chip.style.color = getContrastYIQ(color);
+                chip.textContent = `${sub ? sub.name : '기타'} ${fmtMin(n * 10)}`;
+                el.appendChild(chip);
+            });
+        }
+
+        function initTimer() {
+            const sid = localStorage.getItem('studyCurrentSubject');
+            const found = subjects.find(s => s.id === sid);
+            if (found) { currentSubject = found; renderSubjectPalette(); }
+            document.getElementById('pomo-study').value = timerState.studyMin;
+            document.getElementById('pomo-break').value = timerState.breakMin;
+            renderSubjectTotals();
+            timerTick();
+        }
+
+        window.addEventListener('load', initTimer);
+        document.addEventListener('visibilitychange', timerTick);
+        setInterval(timerTick, 1000);
     </script>
 </body>
 </html>
