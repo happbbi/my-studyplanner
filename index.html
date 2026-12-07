@@ -237,9 +237,9 @@
 
                 <!-- Todo Add Form -->
                 <form id="todo-form" onsubmit="addTodo(event)" class="flex gap-2 mb-2">
-                    <button type="button" id="todo-subject-chip" onclick="cycleSubject()" title="눌러서 과목 바꾸기" class="shrink-0 px-2.5 rounded-xl text-xs font-semibold border border-cream-300">기본</button>
-                    <input type="text" id="todo-input" placeholder="할 일을 입력하세요..." class="flex-1 px-3 py-2 rounded-xl border border-cream-300 text-sm focus:outline-none focus:border-cream-500 bg-cream-50">
-                    <button type="submit" class="bg-pastel-accent text-white px-3 py-2 rounded-xl text-sm font-semibold hover:bg-pastel-accentHover transition-colors flex items-center justify-center">
+                    <button type="button" id="todo-subject-chip" onclick="cycleSubject()" title="눌러서 과목 바꾸기" class="shrink-0 max-w-[5.5rem] truncate px-2.5 rounded-xl text-xs font-semibold border border-cream-300">기본</button>
+                    <input type="text" id="todo-input" placeholder="할 일을 입력하세요..." class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-cream-300 text-sm focus:outline-none focus:border-cream-500 bg-cream-50">
+                    <button type="submit" class="shrink-0 bg-pastel-accent text-white px-3 py-2 rounded-xl text-sm font-semibold hover:bg-pastel-accentHover transition-colors flex items-center justify-center">
                         <i data-lucide="plus" class="w-4 h-4"></i>
                     </button>
                 </form>
